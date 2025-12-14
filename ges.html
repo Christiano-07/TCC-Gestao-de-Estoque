@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Plataforma de Gestão de Produtos - Microempresas</title>
+  <style>
+    /* ====== RESET & BASE ====== */
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:#f4f6f8;color:#122;line-height:1.4}
+    .container{max-width:1100px;margin:24px auto;padding:18px}
+    h1{font-size:20px;margin-bottom:8px}
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .card{background:#fff;border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(15,20,30,0.06)}
+
+    /* ====== LAYOUT ====== */
+    header.row{align-items:center;justify-content:space-between;margin-bottom:14px}
+    nav{display:flex;gap:8px}
+    button{cursor:pointer;border:0;background:#2563eb;color:#fff;padding:8px 12px;border-radius:8px}
+    .muted{color:#666;font-size:13px}
+
+    /* ====== SIDEBAR & MAIN ====== */
+    .sidebar{width:280px;min-width:240px}
+    .main{flex:1}
+    .sidebar .card{display:flex;flex-direction:column;gap:10px}
+
+    /* ====== TABLE ====== */
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+    th{color:#333}
+
+    /* ====== FORMS ====== */
+    .form-row{display:flex;gap:8px;flex-wrap:wrap}
+    input[type=text],input[type=number],select,textarea{padding:8px;border:1px solid #ddd;border-radius:8px;min-width:0}
+    label{font-size:13px;color:#333}
+
+    /* ====== ALERTS ====== */
+    .alerts{display:flex;flex-direction:column;gap:8px}
+    .alert{background:#fff8e1;border:1px solid #ffe08a;padding:8px;border-radius:8px}
+    .alert-danger{background:#fee2e2;border:1px solid #fecaca;padding:8px;border-radius:8px}
+
+    /* ====== RESPONSIVE ====== */
+    @media(max-width:900px){
+      .sidebar{width:100%}
+      header.row{flex-direction:column;align-items:flex-start;gap:8px}
+    }
+
+    /* ====== small UI niceties ====== */
+    .small{font-size:13px}
+    .muted-btn{background:#e6eefc;color:#0b4bd8;padding:6px 10px}
+    .danger{background:#ef4444}
+    .success{background:#16a34a}
+    .flex{display:flex;gap:8px;align-items:center}
+
+    /* modal */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal .card{width:100%;max-width:720px}
+
+    /* small chart canvas */
+    canvas{background:#fff;border-radius:8px}
+
+    /* role badge */
+    .badge{background:#eef2ff;color:#3730a3;padding:6px 8px;border-radius:999px;font-size:13px}
+
+    /* history list */
+    .history{max-height:220px;overflow:auto;padding-right:6px}
+    .history-item{padding:8px;border-bottom:1px solid #f2f3f4;font-size:13px}
+
+    /* utilities */
+    .hidden{display:none}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="row">
+      <div>
+        <h1>Plataforma de Gestão de Produtos</h1>
+        <div class="muted">Microempresas — controle simples, rápido e inteligente</div>
+      </div>
+      <div class="flex">
+        <div id="currentUser" class="badge">Visitante</div>
+        <nav>
+          <button id="btnLogin" class="muted-btn">Entrar</button>
+          <button id="btnAddProduct">+ Produto</button>
+          <button id="btnGenerateReport" class="muted-btn">Gerar Relatório</button>
+        </nav>
+      </div>
+    </header>
+
+    <section class="row">
+      <!-- SIDEBAR -->
+      <aside class="sidebar card">
+        <div>
+          <strong>Visão Rápida</strong>
+          <div class="muted small">Resumo do estoque e alertas</div>
+        </div>
+        <div id="summary" class="small">
+          <div>Produtos cadastrados: <b id="summaryCount">0</b></div>
+          <div>Itens com estoque crítico: <b id="summaryCritical">0</b></div>
+          <div>Valor total (estimado): R$ <b id="summaryValue">0.00</b></div>
+        </div>
+
+        <hr>
+        <div>
+          <strong>Alertas</strong>
+          <div class="alerts" id="alertsBox"></div>
+        </div>
+
+        <hr>
+        <div>
+          <strong>Movimentações Recentes</strong>
+          <div class="history" id="recentHistory"></div>
+        </div>
+
+        <hr>
+        <div>
+          <strong>Relatórios Gerados</strong>
+          <div id="reportsList" class="small"></div>
+        </div>
+
+      </aside>
+
+      <!-- MAIN -->
+      <main class="main">
+        <div class="card">
+          <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div>
+              <strong>Produtos</strong>
+              <div class="muted small">Lista e ações rápidas</div>
+            </div>
+            <div class="flex">
+              <input id="search" type="text" placeholder="Pesquisar..." style="padding:8px;border-radius:8px;border:1px solid #ddd">
+              <select id="filterLocation"><option value="all">Todos os locais</option></select>
+            </div>
+          </div>
+
+          <div style="overflow:auto">
+            <table id="productsTable">
+              <thead><tr><th>SKU</th><th>Nome</th><th>Estoque</th><th>Min</th><th>Valor R$</th><th>Local</th><th>Ações</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="height:16px"></div>
+
+        <div class="row">
+          <div class="card" style="flex:1;min-width:300px">
+            <strong>Dashboard</strong>
+            <div class="muted small">Dados e gráficos simples</div>
+            <div style="display:flex;gap:12px;margin-top:10px;flex-wrap:wrap">
+              <div style="flex:1;min-width:240px">
+                <canvas id="chartTop" width="400" height="220"></canvas>
+              </div>
+              <div style="flex:1;min-width:240px">
+                <canvas id="chartStock" width="400" height="220"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="width:340px;min-width:260px">
+            <strong>Detalhes / Histórico</strong>
+            <div id="detailBox" class="small muted">Selecione um produto para ver o histórico e ações</div>
+            <div style="height:12px"></div>
+            <div id="detailActions" class="small"></div>
+          </div>
+        </div>
+
+      </main>
+    </section>
+
+    <footer style="margin-top:18px;text-align:center;color:#666;font-size:13px">Sistema demo — dados armazenados no navegador (localStorage). Ideal para protótipo e TCC.</footer>
+  </div>
+
+  <!-- ===== MODAIS ===== -->
+  <div id="modal" class="modal hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="modalTitle">Modal</strong>
+        <button id="closeModal" class="muted-btn">Fechar</button>
+      </div>
+      <div style="height:12px"></div>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ========= Simple SPA state using localStorage ========= */
+    const STORAGE_KEY = 'mgp_data_v1';
+    const REPORTS_KEY = 'mgp_reports_v1';
+    const DEFAULT_USERS = [{username:'admin',password:'admin',role:'admin'},{username:'clerk',password:'clerk',role:'clerk'}];
+
+    // utilities
+    const $ = id => document.getElementById(id);
+    const el = sel => document.querySelector(sel);
+
+    // load/save
+    function loadState(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return {products:[],history:[],locations:['Principal'],customFields:[],users:DEFAULT_USERS,settings:{currency:'BRL'}};
+      return JSON.parse(raw);
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+
+    // reports
+    function loadReports(){ return JSON.parse(localStorage.getItem(REPORTS_KEY) || '[]'); }
+    function saveReport(report){ const r = loadReports(); r.unshift(report); localStorage.setItem(REPORTS_KEY, JSON.stringify(r)); renderReports(); }
+
+    // initial state
+    let state = loadState();
+    let currentUser = null; // {username,role}
+    let selectedProduct = null;
+
+    /* ========== AUTH (simple) ========== */
+    $('btnLogin').addEventListener('click', ()=> showLogin());
+    function showLogin(){
+      openModal('Login',
+        `<div class="form-row"><label>Usuário</label><input id='loginUser' type='text' value='admin'></div>
+         <div class="form-row"><label>Senha</label><input id='loginPass' type='password' value='admin'></div>
+         <div style='height:10px'></div>
+         <div class='flex'><button id='doLogin'>Entrar</button><button id='doLogout' class='muted-btn'>Cancelar</button></div>`
+      );
+      $('doLogin').addEventListener('click', ()=>{ // login
+        const u = $('loginUser').value.trim(); const p = $('loginPass').value;
+        const found = (state.users||DEFAULT_USERS).find(x=>x.username===u && x.password===p);
+        if(found){ currentUser = {username:found.username,role:found.role}; closeModal(); showToast('Bem-vindo '+found.username); renderUser(); }
+        else showToast('Usuário ou senha inválidos',true);
+      }, {once:true});
+      $('doLogout').addEventListener('click', closeModal, {once:true});
+    }
+
+    function renderUser(){ $('currentUser').textContent = currentUser ? `${currentUser.username} (${currentUser.role})` : 'Visitante'; }
+
+    /* ========== MODAL HELPERS ========== */
+    function openModal(title, html){ $('modalTitle').textContent = title; $('modalContent').innerHTML = html; $('modal').classList.remove('hidden'); }
+    function closeModal(){ $('modal').classList.add('hidden'); $('modalContent').innerHTML=''; }
+    $('closeModal').addEventListener('click', closeModal);
+
+    // toast
+    function showToast(msg,error=false){ alert(msg); }
+
+    /* ========== PRODUCTS CRUD & CUSTOM FIELDS ========== */
+    $('btnAddProduct').addEventListener('click', ()=>{ // add product only admin
+      if(!currentUser || currentUser.role!=='admin'){ showToast('Somente administradores podem adicionar produtos. Entre com credenciais (admin/admin ou clerk/clerk).', true); return; }
+      openAddProduct();
+    });
+
+    function openAddProduct(prod){
+      // include value prefill for custom fields when editing
+      const fieldsHtml = (state.customFields||[]).map(f=>{
+        const val = prod && prod.custom && prod.custom[f] ? prod.custom[f] : '';
+        return `<div><label>${f}</label><input id='cf_${f}' type='text' value='${val.replace(/'/g,"\\'")}'></div>`;
+      }).join('');
+      openModal(prod? 'Editar Produto':'Novo Produto',
+        `<div class='form-row'><div style='flex:1'><label>SKU</label><input id='p_sku' type='text' value='${prod?prod.sku:''}'></div>
+         <div style='flex:2'><label>Nome</label><input id='p_name' type='text' value='${prod?prod.name:''}'></div></div>
+         <div class='form-row'><div style='flex:1'><label>Quantidade</label><input id='p_qty' type='number' value='${prod?prod.qty:0}' min='0'></div>
+         <div style='flex:1'><label>Estoque Mínimo</label><input id='p_min' type='number' value='${prod?prod.min:1}' min='0'></div>
+         <div style='flex:1'><label>Valor (R$)</label><input id='p_price' type='number' step='0.01' value='${prod?prod.price:0.00}' min='0'></div></div>
+         <div class='form-row'><div style='flex:1'><label>Local</label><input id='p_loc' type='text' value='${prod?prod.location:(state.locations[0]||'Principal')}'></div>
+         <div style='flex:2'><label>Descrição</label><input id='p_desc' type='text' value='${prod?prod.desc:''}'></div></div>
+         <div style='margin-top:10px'><strong>Campos personalizados</strong>${fieldsHtml || '<div class=\"muted\">Nenhum campo personalizado configurado</div>'}</div>
+         <div style='height:10px'></div>
+         <div class='flex'><button id='saveProduct'>Salvar</button><button id='addCustom' class='muted-btn'>+ Campo Personalizado</button></div>`
+      );
+
+      // add custom field button
+      $('addCustom').addEventListener('click', ()=>{ const name = prompt('Nome do campo (ex: validade, lote, cor)'); if(!name) return; state.customFields = state.customFields || []; if(!state.customFields.includes(name)) state.customFields.push(name); saveState(); closeModal(); openAddProduct(prod); }, {once:true});
+
+      // save product (validate non-negative qty/price)
+      $('saveProduct').addEventListener('click', ()=>{ 
+        const sku = $('p_sku').value.trim(); if(!sku){ showToast('SKU obrigatório',true); return; }
+        const rawQty = $('p_qty').value;
+        const rawPrice = $('p_price').value;
+        const qty = rawQty === '' ? 0 : parseFloat(rawQty);
+        const price = rawPrice === '' ? 0 : parseFloat(rawPrice);
+        if(isNaN(qty) || qty < 0){ showToast('Quantidade não pode ser negativa', true); return; }
+        if(isNaN(price) || price < 0){ showToast('Preço não pode ser negativo', true); return; }
+        const product = {
+          sku,
+          name: $('p_name').value.trim(),
+          qty: qty,
+          min: Math.max(0, parseInt($('p_min').value) || 1),
+          price: price,
+          location: $('p_loc').value.trim(),
+          desc: $('p_desc').value.trim(),
+          custom: {}
+        };
+        (state.customFields||[]).forEach(f=> product.custom[f]= $('cf_'+f) ? $('cf_'+f).value : '');
+        // add or update
+        const idx = state.products.findIndex(p=>p.sku===sku);
+        if(idx>=0){ state.products[idx] = {...state.products[idx],...product}; addHistory('edit',sku,product.qty); }
+        else { state.products.push(product); addHistory('create',sku,product.qty); }
+        saveState(); closeModal(); showToast('Produto salvo');
+      }, {once:true});
+    }
+
+    function renderProducts(){
+      const tbody = document.querySelector('#productsTable tbody'); tbody.innerHTML='';
+      const q = $('search').value.trim().toLowerCase();
+      const loc = $('filterLocation').value;
+      (state.products||[]).forEach(p=>{
+        if(q && !( (p.sku+p.name+(p.desc||'')).toLowerCase().includes(q) )) return;
+        if(loc !== 'all' && loc !== p.location) return;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.sku}</td><td>${p.name}</td><td>${p.qty}</td><td>${p.min}</td><td>${(p.price||0).toFixed(2)}</td><td>${p.location}</td>
+                        <td><div class='flex'>
+                          <button class='muted-btn' data-sku='${p.sku}' data-action='in'>+ Entrada</button>
+                          <button class='muted-btn' data-sku='${p.sku}' data-action='out'>- Saída</button>
+                          <button class='muted-btn' data-sku='${p.sku}' data-action='edit'>Editar</button>
+                          <button class='muted-btn' data-sku='${p.sku}' data-action='del'>Excluir</button>
+                        </div></td>`;
+        // click row to select product (but not when clicking buttons)
+        tr.addEventListener('click', ()=> selectProduct(p.sku));
+        tbody.appendChild(tr);
+      });
+      // attach actions (stop propagation so row click doesn't trigger)
+      tbody.querySelectorAll('button').forEach(b=> b.addEventListener('click', function(e){ e.stopPropagation(); const sku = this.dataset.sku; const action = this.dataset.action; const prod = state.products.find(x=>x.sku===sku); if(action==='edit') return openAddProduct(prod); if(action==='del'){ if(!currentUser || currentUser.role!=='admin'){ showToast('Somente admin pode excluir produtos.', true); return; } if(!confirm('Excluir produto '+sku+'?')) return; state.products = state.products.filter(x=>x.sku!==sku); addHistory('delete', sku, 0); saveState(); return; } if(!currentUser){ showToast('Faça login para registrar movimentações',true); return; } if(currentUser.role==='clerk' || currentUser.role==='admin'){ openMovement(prod, action); } else showToast('Sem permissão',true); }), {capture:false});
+    }
+
+    $('search').addEventListener('input', renderAll);
+
+    /* ========== select product & show details/historico ========== */
+    function selectProduct(sku){
+      selectedProduct = state.products.find(p=>p.sku===sku);
+      renderDetailBox();
+    }
+
+    function renderDetailBox(){
+      const box = $('detailBox');
+      if(!selectedProduct){ box.innerHTML = 'Selecione um produto para ver o histórico e ações'; $('detailActions').innerHTML = ''; return; }
+      let html = `<strong>${selectedProduct.name}</strong><div class="muted small">SKU: ${selectedProduct.sku}</div>`;
+      html += `<div>Estoque: ${selectedProduct.qty} • Min: ${selectedProduct.min} • Valor: R$ ${(selectedProduct.price||0).toFixed(2)}</div>`;
+      html += `<div>Local: ${selectedProduct.location}</div>`;
+      if(selectedProduct.desc) html += `<div class="muted small">Descrição: ${selectedProduct.desc}</div>`;
+      // custom fields
+      if(selectedProduct.custom && Object.keys(selectedProduct.custom).length>0){
+        html += '<div style="margin-top:8px"><strong>Campos personalizados:</strong>';
+        Object.entries(selectedProduct.custom).forEach(([k,v])=> html += `<div class="muted small">${k}: ${v || '-'}</div>`);
+        html += '</div>';
+      }
+      // validity special check
+      const validDate = getProductValidityDate(selectedProduct);
+      if(validDate){
+        const days = Math.ceil((new Date(validDate) - new Date())/86400000);
+        if(isNaN(days)) { html += `<div class="muted small">Validade: ${validDate}</div>`; }
+        else if(days <= 0) html += `<div class="alert-danger">Produto VENCIDO (${validDate})</div>`;
+        else if(days <= 7) html += `<div class="alert">Vence em ${days} dia(s) — ${validDate}</div>`;
+        else html += `<div class="muted small">Validade: ${validDate} (em ${days} dias)</div>`;
+      }
+      box.innerHTML = html;
+
+      // actions (entry/exit) in detail actions area
+      const actions = document.getElementById('detailActions');
+      actions.innerHTML = `<div class="flex"><button id="detailIn" class="muted-btn">+ Entrada</button><button id="detailOut" class="muted-btn">- Saída</button></div>`;
+      $('detailIn').addEventListener('click', ()=> openMovement(selectedProduct, 'in'));
+      $('detailOut').addEventListener('click', ()=> openMovement(selectedProduct, 'out'));
+    }
+
+    function getProductValidityDate(prod){
+      if(!prod || !prod.custom) return null;
+      for(const k of Object.keys(prod.custom)){
+        if(k.toLowerCase().includes('valid')){ // matches validade, validade_venc, valid_thru etc
+          return prod.custom[k];
+        }
+      }
+      return null;
+    }
+
+    /* ========== MOVIMENTAÇÕES & HISTÓRICO ========== */
+    function openMovement(prod, type){
+      openModal(type==='in'? 'Registrar Entrada':'Registrar Saída',
+        `<div><strong>${prod.name} (${prod.sku})</strong></div>
+         <div style='height:8px'></div>
+         <div class='form-row'><div style='flex:1'><label>Quantidade</label><input id='m_qty' type='number' value='1' min='0'></div>
+         <div style='flex:2'><label>Motivo (opcional)</label><input id='m_note' type='text'></div></div>
+         <div style='height:10px'></div>
+         <div class='flex'><button id='doMove'>Confirmar</button><button id='cancelMove' class='muted-btn'>Cancelar</button></div>`
+      );
+      $('doMove').addEventListener('click', ()=>{ // perform move
+        const q = Math.max(0, parseFloat($('m_qty').value) || 0); const note = $('m_note').value || '';
+        if(type==='out' && q > prod.qty){ if(!confirm('Quantidade maior que estoque. Continuar?')) return; }
+        prod.qty = type==='in' ? prod.qty + q : Math.max(0, prod.qty - q);
+        addHistory(type, prod.sku, q, note);
+        saveState(); closeModal(); showToast('Movimentação registrada');
+      }, {once:true});
+      $('cancelMove').addEventListener('click', closeModal, {once:true});
+    }
+
+    function addHistory(kind, sku, qty, note=''){
+      state.history = state.history || [];
+      state.history.unshift({when:new Date().toISOString(),who: currentUser ? currentUser.username : 'anon',kind,sku,qty,note});
+      // trim
+      if(state.history.length>500) state.history = state.history.slice(0,500);
+    }
+
+    function renderHistory(){
+      const box = $('recentHistory'); box.innerHTML='';
+      (state.history||[]).slice(0,8).forEach(h=>{
+        const div = document.createElement('div'); div.className='history-item';
+        div.innerHTML = `<b>${h.kind}</b> — ${h.sku} <div class='muted small'>${new Date(h.when).toLocaleString()} • ${h.who} ${h.note? '• '+h.note : ''}</div>`;
+        box.appendChild(div);
+      });
+    }
+
+    /* ========== ALERTAS DE ESTOQUE MINIMO e validade ======== */
+    function renderAlerts(){
+      const a = $('alertsBox'); a.innerHTML=''; let critical=0;
+      (state.products||[]).forEach(p=>{
+        // estoque crítico
+        if(p.qty <= p.min){ critical++; const div = document.createElement('div'); div.className='alert'; div.innerHTML = `<b>${p.name}</b> (SKU ${p.sku}) — estoque crítico: ${p.qty} <= ${p.min}`; a.appendChild(div); }
+        // validade (custom field detection)
+        const v = getProductValidityDate(p);
+        if(v){
+          const d = new Date(v);
+          if(!isNaN(d.getTime())){
+            const days = Math.ceil((d - new Date())/86400000);
+            if(days <= 0){
+              const div = document.createElement('div'); div.className='alert-danger'; div.innerHTML = `<b>${p.name}</b> (SKU ${p.sku}) — VENCIDO em ${v}`; a.appendChild(div);
+            } else if(days <= 7){
+              const div = document.createElement('div'); div.className='alert'; div.innerHTML = `<b>${p.name}</b> (SKU ${p.sku}) — vence em ${days} dia(s) (${v})`; a.appendChild(div);
+            }
+          }
+        }
+      });
+      $('summaryCritical').textContent = critical;
+    }
+
+    /* ========== DASHBOARD CHARTS (simple canvas) ======== */
+    function drawBar(canvas, labels, values, title){
+      const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.font = '13px Arial'; ctx.fillStyle = '#122'; ctx.fillText(title, 10, 18);
+      const max = Math.max(...values,1); const padding=40; const w = canvas.width; const h = canvas.height; const bw = Math.max(18, (w-padding)/(values.length*1.6));
+      labels.forEach((lab,i)=>{
+        const val = values[i]; const x = padding/2 + i*(bw+10); const barH = (h-60)*(val/max);
+        ctx.fillStyle = '#60a5fa'; ctx.fillRect(x, h-20-barH, bw, barH);
+        ctx.fillStyle = '#222'; ctx.fillText(lab, x, h-2);
+      });
+    }
+
+    function renderCharts(){
+      const top = state.products.slice().sort((a,b)=> (b.qty*b.price) - (a.qty*a.price)).slice(0,5);
+      drawBar($('chartTop'), top.map(p=>p.name.substring(0,8)), top.map(p=>p.qty*p.price), 'Top: valor em estoque');
+      drawBar($('chartStock'), state.products.map(p=>p.name.substring(0,8)).slice(0,8), state.products.map(p=>p.qty).slice(0,8), 'Estoque por produto');
+    }
+
+    /* ========== REPORTS: manual generation only ======== */
+    $('btnGenerateReport').addEventListener('click', ()=>{ if(!currentUser || currentUser.role!=='admin'){ showToast('Somente admin pode gerar relatórios',true); return; } generateReport('manual'); });
+
+    function generateReport(kind='manual'){
+      const when = new Date();
+      const summary = {when:when.toISOString(),kind,products: state.products.map(p=>({sku:p.sku,name:p.name,qty:p.qty,min:p.min,price:p.price,location:p.location})),history: state.history.slice(0,200)};
+      saveReport(summary);
+      // create CSV and download
+      const csv = ['sku,nome,quantidade,min,preco,local', ...summary.products.map(r=>`${r.sku},"${r.name}",${r.qty},${r.min},${r.price},"${r.location}"`)].join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `relatorio_estoque_${when.toISOString().slice(0,10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+      showToast('Relatório gerado e baixado');
+    }
+
+    function renderReports(){
+      const box = $('reportsList'); box.innerHTML=''; const r = loadReports();
+      (r||[]).slice(0,5).forEach(rep=>{ const d = new Date(rep.when).toLocaleString(); const div = document.createElement('div'); div.innerHTML = `<div>${d} — ${rep.kind}</div>`; box.appendChild(div); });
+    }
+
+    // remove auto-generation schedule: no auto reports anymore
+    // previously: autoGenerateReportsIfNeeded() on load - **removed**
+
+    /* ========== PERMISSIONS & UI RENDERING ========== */
+    function renderAll(){
+      renderUser(); renderProducts(); renderHistory(); renderAlerts(); renderCharts(); renderSummary(); renderReports(); renderLocations(); renderDetailBox();
+    }
+
+    function renderSummary(){
+      $('summaryCount').textContent = (state.products||[]).length;
+      const total = state.products.reduce((s,p)=> s + (p.qty * (p.price||0)),0);
+      $('summaryValue').textContent = total.toFixed(2);
+    }
+
+    function renderLocations(){
+      const sel = $('filterLocation'); sel.innerHTML=''; 
+      const locs = Array.from(new Set((state.products||[]).map(p=>p.location).concat(state.locations||[])));
+      sel.appendChild(new Option('Todos os locais','all'));
+      locs.forEach(l=> sel.appendChild(new Option(l,l)));
+    }
+
+    // initial seed if empty
+    if(!state.products || state.products.length===0){
+      state.products = [
+        {sku:'A100',name:'Camiseta',qty:12,min:5,price:35.00,location:'Principal',desc:'Camisa P/M',custom:{cor:'Azul'}},
+        {sku:'B200',name:'Caneta',qty:80,min:20,price:2.50,location:'Principal',desc:'Caneta esferográfica',custom:{validade:''}},
+        {sku:'C300',name:'Notebook',qty:3,min:2,price:2499.00,location:'Depósito',desc:'Modelo X',custom:{garantia:'12 meses'}}
+      ];
+      saveState();
+    }
+
+    // on load
+    renderAll(); renderUser(); renderReports();
+
+    // UI helpers
+    document.addEventListener('click', e=>{ /* placeholder */ });
+
+    // expose save for debugging
+    window._state = state; window.saveState = saveState;
+
+  </script>
+</body>
+</html>
